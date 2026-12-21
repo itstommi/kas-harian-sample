@@ -1,0 +1,68 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ambil kode
+        uses: actions/checkout@v4
+
+      - name: Siapkan Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Pasang dependensi Capacitor
+        run: npm install --no-audit --no-fund
+
+      - name: Buat proyek Android dari Capacitor
+        run: |
+          npx cap add android
+          npx cap sync android
+
+      - name: Siapkan Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Siapkan Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Compile APK debug
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --stacktrace
+
+      - name: Siapkan file APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk kas-harian-debug.apk
+
+      - name: Upload APK sebagai artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kas-harian-debug-apk
+          path: kas-harian-debug.apk
+          if-no-files-found: error
+
+      - name: Terbitkan Release berisi APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-v${{ github.run_number }}
+          name: Kas Harian APK v${{ github.run_number }}
+          body: |
+            APK debug Kas Harian, siap didownload dan dipasang di HP Android.
+
+            Catatan: ini APK debug buat sample, jadi Android akan minta izin
+            "instal aplikasi dari sumber ini" saat pertama kali memasang.
+            Data transaksi tersimpan lokal di HP, tidak dikirim ke mana-mana.
+          files: kas-harian-debug.apk
+          fail_on_unmatched_files: true
